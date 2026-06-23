@@ -9,26 +9,37 @@ Dự án này là bài Lab Day 19 nhằm xây dựng hoàn chỉnh một hệ th
 
 ## 🛠️ Công nghệ sử dụng (Tech Stack)
 
-Hệ thống được cấu hình tối ưu để chạy cục bộ (local) bằng cách lai ghép giữa các API online và xử lý đồ thị offline:
+Cấu hình công nghệ được thiết lập chính xác dựa trên cấu trúc mặc định trong file notebook `graph_rag.ipynb`:
 
-1. **LLM (Chat & Trích xuất):** **Google Gemini 3.5 Flash** (sử dụng API Key từ Google AI Studio). Đây là mô hình sinh văn bản thế hệ mới của Google, có hiệu năng cực kỳ nhanh và thông minh.
-2. **Embedding (Tạo vector nhúng):** **Cohere Embed-Multilingual-V3.0** (sử dụng API Key miễn phí của Cohere). Mô hình nhúng đa ngôn ngữ tốt nhất hiện nay, cho ra vector nhúng 1024 chiều.
-3. **Graph Backend (Đồ thị):** **NetworkX** (thư viện đồ thị dạng bộ nhớ của Python) chạy cục bộ trên máy, cho phép xử lý và duyệt đồ thị đa tầng ($k$-hop) nhanh chóng mà không cần cài đặt CSDL phức tạp.
-4. **Visualization (Trực quan hóa):** **Matplotlib** để vẽ đồ thị tri thức 25 thực thể kết nối nhiều nhất.
+1. **LLM Provider (Text Generation & Extraction):**
+   * **Zenmux (Mặc định):** Sử dụng mô hình `stepfun/step-3.7-flash-free` qua cổng API tương thích OpenAI (`https://zenmux.ai/api/v1`).
+   * **Ollama (Tùy chọn Offline):** Chạy cục bộ thông qua mô hình `llama3.1` (mặc định tại `http://localhost:11434`).
+   * **OpenAI (Tùy chọn):** Hỗ trợ tích hợp các mô hình của OpenAI thông qua `OPENAI_API_KEY`.
+
+2. **Embedding Provider (Vector Embedding):**
+   * **Cohere (Mặc định):** Sử dụng mô hình nhúng `embed-english-v3.0` qua API Key của Cohere để chuyển đổi văn bản sang vector 1024 chiều.
+   * **Ollama (Tùy chọn Offline):** Chạy cục bộ thông qua mô hình nhúng `nomic-embed-text`.
+   * **OpenAI (Tùy chọn):** Sử dụng mô hình `text-embedding-3-small`.
+
+3. **Graph Backend (Lưu trữ và Truy vấn Đồ thị):**
+   * **NetworkX (Mặc định):** Thư viện Python giúp xây dựng, quản lý và duyệt đồ thị cục bộ trực tiếp trên bộ nhớ RAM (in-memory).
+   * **Neo4j (Tùy chọn):** Cấu hình kết nối CSDL đồ thị Neo4j để lưu trữ bền vững và hiển thị trực quan.
+
+4. **Extraction Backend (Trích xuất Bộ ba Tri thức):**
+   * **Prompt (Mặc định):** Trích xuất thực thể và mối quan hệ trực tiếp thông qua một Prompt trích xuất JSON thô.
+   * **LangExtract (Tùy chọn):** Thư viện trích xuất few-shot nguồn gốc rõ ràng (source-grounded extraction) được phát triển bởi Google.
 
 ---
 
 ## 📂 Cấu trúc dự án
 
 ```text
-├── dataset/                    # Thư mục chứa các tài liệu văn bản thô
-│   ├── doc_1.txt
-│   ├── ...
-│   └── doc_72.txt
-├── graph_rag.ipynb             # Notebook thực thi toàn bộ pipeline
-├── .gitignore                  # Bỏ qua môi trường ảo và file tạm
-├── .env                        # File cấu hình biến môi trường (không commit)
-└── README.md                   # Tài liệu hướng dẫn dự án
+├── dataset/                    # Thư mục chứa dữ liệu thô
+│   └── dataset/                # 70 tài liệu văn bản thô (doc_1.txt -> doc_70.txt) sau khi giải nén
+├── graph_rag.ipynb             # Notebook thực thi toàn bộ pipeline (được giữ nguyên bản gốc)
+├── .gitignore                  # Bỏ qua môi trường ảo và file tạm thời
+├── .env                        # File cấu hình biến môi trường cục bộ (được ignore, không commit)
+└── README.md                   # Tài liệu hướng dẫn dự án (file này)
 ```
 
 ---
@@ -36,7 +47,7 @@ Hệ thống được cấu hình tối ưu để chạy cục bộ (local) bằ
 ## 🚀 Hướng dẫn cài đặt & Chạy trên máy cá nhân
 
 ### 1. Chuẩn bị môi trường ảo
-Mở Terminal tại thư mục gốc và kích hoạt môi trường ảo:
+Mở Terminal tại thư mục gốc của dự án và kích hoạt môi trường ảo:
 ```bash
 # Trên Windows:
 .\.venv\Scripts\activate
@@ -46,49 +57,45 @@ source .venv/bin/activate
 ```
 
 ### 2. Cài đặt các thư viện cần thiết
+Các thư viện cần thiết được cài đặt tự động ở cell đầu tiên của notebook, hoặc bạn có thể cài đặt bằng lệnh:
 ```bash
-pip install networkx matplotlib numpy pandas requests tqdm google-generativeai openai cohere langextract python-dotenv
+pip install networkx matplotlib numpy pandas requests tqdm openai neo4j langextract cohere python-dotenv
 ```
 
-### 3. Cấu hình khóa API
-Bạn có thể cấu hình khóa API bằng một trong hai cách sau:
+### 3. Cấu hình thông tin API
+Do file notebook gốc không nên chứa các API key nhạy cảm khi đẩy lên GitHub, bạn hãy tạo file `.env` cục bộ trong thư mục gốc của dự án:
 
-#### Cách 1: Sử dụng file `.env` (Khuyên dùng)
-Tạo file `.env` tại thư mục gốc của dự án với nội dung như sau:
 ```env
-ZENMUX_API_KEY=YOUR_GEMINI_API_KEY
-ZENMUX_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-ZENMUX_MODEL=gemini-3.5-flash
+# Cấu hình LLM qua Zenmux (Mặc định của notebook)
+ZENMUX_API_KEY=YOUR_ZENMUX_API_KEY
+ZENMUX_BASE_URL=https://zenmux.ai/api/v1
+ZENMUX_MODEL=stepfun/step-3.7-flash-free
+
+# Cấu hình Vector Embedding qua Cohere (Mặc định của notebook)
 COHERE_API_KEY=YOUR_COHERE_API_KEY
 COHERE_EMBED_MODEL=embed-english-v3.0
 ```
-Sau đó trong notebook `graph_rag.ipynb`, tại cell `CONFIG`, bạn có thể sửa các biến để đọc từ môi trường:
-```python
-ZENMUX_API_KEY  = os.getenv("ZENMUX_API_KEY", "sk-ai-v1-...")
-ZENMUX_BASE_URL = os.getenv("ZENMUX_BASE_URL", "https://zenmux.ai/api/v1")
-ZENMUX_MODEL    = os.getenv("ZENMUX_MODEL", "stepfun/step-3.7-flash-free")
-COHERE_API_KEY  = os.getenv("COHERE_API_KEY", "...")
-```
 
-#### Cách 2: Sửa trực tiếp trong notebook `graph_rag.ipynb`
-Mở notebook `graph_rag.ipynb`, tìm tới cell `CONFIG` và điền trực tiếp khóa API của bạn:
+Trong cell **CONFIG** của notebook `graph_rag.ipynb`, bạn chỉ cần cập nhật API key để đọc trực tiếp từ môi trường qua `os.getenv` hoặc điền thủ công trước khi chạy:
 ```python
-ZENMUX_API_KEY  = "YOUR_GEMINI_API_KEY"
-ZENMUX_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-ZENMUX_MODEL    = "gemini-3.5-flash"
-COHERE_API_KEY  = "YOUR_COHERE_API_KEY"
+# Cập nhật trong cell CONFIG
+ZENMUX_API_KEY  = os.getenv("ZENMUX_API_KEY", "YOUR_KEY_HERE")
+COHERE_API_KEY  = os.getenv("COHERE_API_KEY", "YOUR_KEY_HERE")
 ```
-*(Lưu ý: API Key của Gemini dạng `AQ.` có thể kết nối thông qua giao thức OpenAI tương thích của Google AI Studio tại Base URL `https://generativelanguage.googleapis.com/v1beta/openai/`)*
-
 
 ### 4. Chạy dự án
-Nhấn **Run All** hoặc chạy tuần tự từng cell từ trên xuống dưới trong Notebook để hoàn thành bài lab.
+Nhấn **Run All** hoặc chạy tuần tự từng cell từ trên xuống dưới trong Notebook `graph_rag.ipynb` để hoàn thành bài lab:
+1. Giải nén dữ liệu mẫu và tải tài liệu (`MAX_DOCS` mặc định là `6` tài liệu để chạy thử nghiệm nhanh).
+2. Định nghĩa hàm LLM Wrapper và Embedding Wrapper.
+3. Chạy Smoke Test kiểm tra kết nối API.
+4. Thực hiện trích xuất thực thể và quan hệ tạo đồ thị tri thức.
+5. So sánh chất lượng câu trả lời giữa Flat RAG (truy hồi vector) và GraphRAG (truy hồi duyệt đồ thị).
 
 ---
 
-## 📊 Kết quả đạt được (Deliverables)
+## 📊 Các bước chính của hệ thống (Deliverables)
 
-1. **Entity & Relation Extraction:** Trích xuất các thực thể và quan hệ dạng bộ ba `(subject, relation, object)` từ 12 file tài liệu thông qua mô hình ngôn ngữ lớn.
-2. **Fuzzy Deduplication:** Khử trùng lặp thực thể (ví dụ gộp "Tesla", "Tesla Inc." thành một nút duy nhất) bằng giải thuật so khớp từ khoảng cách Levenshtein.
-3. **Graph Construction:** Tạo mạng lưới đồ thị tri thức có hướng, lưu trữ liên kết và truy hồi dưới dạng ngữ cảnh cho LLM.
-4. **Evaluation:** So sánh câu trả lời giữa **Flat RAG** (chỉ dựa vào vector tương đồng) và **GraphRAG** (truy cập thông tin qua mối liên hệ đa tầng - multi-hop). Kết quả cho thấy GraphRAG trả lời vượt trội đối với các câu hỏi liên kết chéo thông tin giữa các tài liệu khác nhau.
+1. **Entity & Relation Extraction:** Sử dụng LLM trích xuất các thực thể và quan hệ dưới dạng bộ ba `(subject, relation, object)` từ tài liệu thô.
+2. **Fuzzy Deduplication:** Chuẩn hóa tên và khử trùng lặp thực thể (gộp các thực thể tương tự như "Tesla", "Tesla Inc." thành một node duy nhất) sử dụng khoảng cách Levenshtein.
+3. **Graph Construction:** Xây dựng mạng lưới đồ thị tri thức có hướng bằng NetworkX (có thể lưu trữ thêm trên Neo4j).
+4. **Comparison & Evaluation:** Thực thi các câu hỏi so sánh trực tiếp Flat RAG và GraphRAG. GraphRAG chứng tỏ khả năng liên kết tri thức bắc cầu đa tầng vượt trội trong các câu hỏi logic phức tạp.
