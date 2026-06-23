@@ -21,12 +21,13 @@ Hệ thống được cấu hình tối ưu để chạy cục bộ (local) bằ
 ## 📂 Cấu trúc dự án
 
 ```text
-├── dataset/                    # Thư mục chứa 12 tài liệu văn bản thô
+├── dataset/                    # Thư mục chứa các tài liệu văn bản thô
 │   ├── doc_1.txt
 │   ├── ...
-│   └── doc_12.txt
-├── graphrag_lab.ipynb          # Notebook thực thi toàn bộ pipeline
+│   └── doc_72.txt
+├── graph_rag.ipynb             # Notebook thực thi toàn bộ pipeline
 ├── .gitignore                  # Bỏ qua môi trường ảo và file tạm
+├── .env                        # File cấu hình biến môi trường (không commit)
 └── README.md                   # Tài liệu hướng dẫn dự án
 ```
 
@@ -46,15 +47,39 @@ source .venv/bin/activate
 
 ### 2. Cài đặt các thư viện cần thiết
 ```bash
-pip install networkx matplotlib numpy pandas requests tqdm google-generativeai openai cohere langextract
+pip install networkx matplotlib numpy pandas requests tqdm google-generativeai openai cohere langextract python-dotenv
 ```
 
-### 3. Cấu hình khóa API trong notebook
-Mở file `graphrag_lab.ipynb` và điền các khóa API của bạn trong cell `CONFIG`:
-```python
-os.environ["GOOGLE_API_KEY"] = "YOUR_GEMINI_API_KEY"
-os.environ["COHERE_API_KEY"] = "YOUR_COHERE_API_KEY"
+### 3. Cấu hình khóa API
+Bạn có thể cấu hình khóa API bằng một trong hai cách sau:
+
+#### Cách 1: Sử dụng file `.env` (Khuyên dùng)
+Tạo file `.env` tại thư mục gốc của dự án với nội dung như sau:
+```env
+ZENMUX_API_KEY=YOUR_GEMINI_API_KEY
+ZENMUX_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+ZENMUX_MODEL=gemini-3.5-flash
+COHERE_API_KEY=YOUR_COHERE_API_KEY
+COHERE_EMBED_MODEL=embed-english-v3.0
 ```
+Sau đó trong notebook `graph_rag.ipynb`, tại cell `CONFIG`, bạn có thể sửa các biến để đọc từ môi trường:
+```python
+ZENMUX_API_KEY  = os.getenv("ZENMUX_API_KEY", "sk-ai-v1-...")
+ZENMUX_BASE_URL = os.getenv("ZENMUX_BASE_URL", "https://zenmux.ai/api/v1")
+ZENMUX_MODEL    = os.getenv("ZENMUX_MODEL", "stepfun/step-3.7-flash-free")
+COHERE_API_KEY  = os.getenv("COHERE_API_KEY", "...")
+```
+
+#### Cách 2: Sửa trực tiếp trong notebook `graph_rag.ipynb`
+Mở notebook `graph_rag.ipynb`, tìm tới cell `CONFIG` và điền trực tiếp khóa API của bạn:
+```python
+ZENMUX_API_KEY  = "YOUR_GEMINI_API_KEY"
+ZENMUX_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+ZENMUX_MODEL    = "gemini-3.5-flash"
+COHERE_API_KEY  = "YOUR_COHERE_API_KEY"
+```
+*(Lưu ý: API Key của Gemini dạng `AQ.` có thể kết nối thông qua giao thức OpenAI tương thích của Google AI Studio tại Base URL `https://generativelanguage.googleapis.com/v1beta/openai/`)*
+
 
 ### 4. Chạy dự án
 Nhấn **Run All** hoặc chạy tuần tự từng cell từ trên xuống dưới trong Notebook để hoàn thành bài lab.
